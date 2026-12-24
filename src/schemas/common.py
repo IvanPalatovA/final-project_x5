@@ -133,3 +133,36 @@ class ErrorResponse(BaseModel):
             details=details,
             request_id=request_id,
         )
+
+
+ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
+    400: {
+        "model": ErrorResponse,
+        "description": "Запрос не разобрать или параметр недопустим",
+    },
+    401: {
+        "model": ErrorResponse,
+        "description": "Токен отсутствует или недействителен",
+    },
+    403: {
+        "model": ErrorResponse,
+        "description": "Аутентификация пройдена, прав на операцию нет",
+    },
+    404: {
+        "model": ErrorResponse,
+        "description": "Ресурс по идентификатору не найден",
+    },
+    409: {
+        "model": ErrorResponse,
+        "description": "Запрос понятен, но текущее состояние системы не позволяет его выполнить.",
+    },
+    422: {
+        "model": ErrorResponse,
+        "description": "Тело запроса синтаксически корректно, но значения не проходят правила.",
+    },
+}
+
+
+def api_responses(*codes: int) -> dict[int | str, dict[str, object]]:
+    """Возвращает словарь ответов об ошибках для декораторов FastAPI."""
+    return {code: ERROR_RESPONSES[code] for code in codes}

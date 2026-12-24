@@ -72,4 +72,14 @@ async def get_current_user(
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
 PaginationDep = Annotated[PaginationParams, Depends()]
-IdempotencyKeyHeader = Annotated[UUID, Header(..., alias="Idempotency-Key")]
+IdempotencyKeyHeader = Annotated[
+    UUID,
+    Header(
+        ...,
+        alias="Idempotency-Key",
+        description=(
+            "Уникальный ключ одной логической попытки создания брони. "
+            "Клиент генерирует его сам и переиспользует при повторе после сетевого сбоя."
+        ),
+    ),
+]
