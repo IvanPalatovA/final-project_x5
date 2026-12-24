@@ -268,7 +268,7 @@ class BookingService:
 
                 booking_repo = BookingRepository(self._uow.session)
                 active_count = await booking_repo.count_active_by_user(
-                    current_user.id, data.resource_id, now_utc
+                    current_user.id, now_utc
                 )
                 if active_count >= settings.max_active_bookings_per_user:
                     raise BookingLimitReachedError(

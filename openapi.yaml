@@ -535,10 +535,23 @@ paths:
       summary: Отвязать оборудование от переговорки
       description: |
         Доступно только пользователю с ролью admin.
-        Возвращает 409 EQUIPMENT_IN_USE, если на переговорку есть активные будущие брони.
+        Если параметр quantity не передан или равен текущему количеству —
+        оборудование отвязывается полностью (409 EQUIPMENT_IN_USE при наличии
+        активных будущих броней). Если 1 <= quantity < текущего — уменьшает
+        количество единиц в переговорке.
+      parameters:
+        - name: quantity
+          in: query
+          required: false
+          description: Сколько единиц оборудования удалить. Без параметра удаляются все.
+          schema:
+            type: [integer, "null"]
+            minimum: 1
+            maximum: 100
+            default: null
       responses:
         "204":
-          description: Оборудование отвязано от переговорки
+          description: Оборудование отвязано или его количество уменьшено
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -547,6 +560,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 
 components:
 

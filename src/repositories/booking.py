@@ -19,12 +19,9 @@ class BookingRepository:
             select(Booking).where(Booking.id == booking_id)
         )
 
-    async def count_active_by_user(
-        self, user_id: int, resource_id: int, now: datetime
-    ) -> int:
+    async def count_active_by_user(self, user_id: int, now: datetime) -> int:
         stmt = select(func.count(Booking.id)).where(
             Booking.user_id == user_id,
-            Booking.resource_id == resource_id,
             Booking.status.in_([BookingStatus.PENDING.value, BookingStatus.CONFIRMED.value]),
             Booking.ends_at > now,
         )

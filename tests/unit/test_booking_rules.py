@@ -231,3 +231,31 @@ async def test_pagination_params_model_and_limits(unit_alice) -> None:
     assert neg_offset.status_code == 422
     assert neg_offset.json()["error"]["code"] == "VALIDATION_ERROR"
 
+
+async def test_active_booking_limit_applies_across_different_rooms(
+    unit_admin, unit_alice
+) -> None:
+    room_ids = []
+    for idx in range(6):
+        r = await unit_admin.post(
+            "/resources", json={"name": f"QuotaRoom-{idx}", "capacity": 4}
+        )
+        assert r.status_code == 201
+        room_ids.append(r.json()["id"])
+
+    for idx in range(5):
+        resp = await unit_alice.post(
+            "/bookings",
+            json=booking_body(room_ids[idx], hour=10),
+            headers=idem_headers(),
+        )
+        assert resp.status_code == 201
+
+    sixth = await unit_alice.post(
+        "/bookings",
+        json=booking_body(room_ids[5], hour=10),
+        headers=idem_headers(),
+    )
+    assert sixth.status_code == 409
+    assert sixth.json()["error"]["code"] == "BOOKING_LIMIT_REACHED"
+

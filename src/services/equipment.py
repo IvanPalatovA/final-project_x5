@@ -4,8 +4,11 @@ from datetime import datetime, timezone
 
 from src.db.database import UnitOfWork
 from src.exceptions import (
+    EquipmentAlreadyAssignedError,
+    EquipmentAlreadyExistsError,
     EquipmentInUseError,
     ForbiddenError,
+    InvalidStateError,
     NotFoundError,
 )
 from src.models import ResourceEquipment, User, UserRole
@@ -65,6 +68,10 @@ class EquipmentService:
 
         async with self._uow:
             repo = EquipmentRepository(self._uow.session)
+            if await repo.get_by_code(data.code) is not None:
+                raise EquipmentAlreadyExistsError(
+                    f"Оборудование с кодом '{data.code}' уже существует"
+                )
             item = await repo.create(code=data.code, name=data.name)
             return EquipmentResponse.model_validate(item)
 
@@ -122,6 +129,16 @@ class EquipmentService:
             if await eq_repo.get_by_id(data.equipment_id) is None:
                 raise NotFoundError("Оборудование не найдено")
 
+            if (
+                await eq_repo.get_link(
+                    resource_id=resource_id, equipment_id=data.equipment_id
+                )
+                is not None
+            ):
+                raise EquipmentAlreadyAssignedError(
+                    "Это оборудование уже привязано к данной переговорке"
+                )
+
             link = await eq_repo.assign_to_resource(
                 resource_id=resource_id,
                 equipment_id=data.equipment_id,
@@ -135,6 +152,7 @@ class EquipmentService:
         current_user: User,
         resource_id: int,
         equipment_id: int,
+        quantity: int | None = None,
     ) -> None:
         if current_user.role != UserRole.ADMIN.value:
             raise ForbiddenError("Управлять оборудованием может только администратор")
@@ -153,16 +171,25 @@ class EquipmentService:
             if link is None:
                 raise NotFoundError("Связь переговорки с оборудованием не найдена")
 
-            booking_repo = BookingRepository(self._uow.session)
-            if await booking_repo.has_active_future_for_resource(
-                resource_id=resource_id,
-                now=now_utc,
-            ):
-                raise EquipmentInUseError(
-                    "Нельзя отвязать оборудование от переговорки, пока на неё есть активные будущие брони"
+            if quantity is not None and quantity > link.quantity:
+                raise InvalidStateError(
+                    f"В переговорке установлено только {link.quantity} ед. этого оборудования, нельзя удалить {quantity}"
                 )
 
-            await eq_repo.remove_link(link)
+            removing_all = quantity is None or quantity == link.quantity
+            if removing_all:
+                booking_repo = BookingRepository(self._uow.session)
+                if await booking_repo.has_active_future_for_resource(
+                    resource_id=resource_id,
+                    now=now_utc,
+                ):
+                    raise EquipmentInUseError(
+                        "Нельзя отвязать оборудование от переговорки, пока на неё есть активные будущие брони"
+                    )
+                await eq_repo.remove_link(link)
+            else:
+                assert quantity is not None
+                link.quantity -= quantity
 
     async def filter_resources(
         self,

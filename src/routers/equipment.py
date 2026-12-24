@@ -163,9 +163,11 @@ async def assign_equipment_to_resource(
     summary="Отвязать оборудование от переговорки",
     description=(
         "Доступно только пользователю с ролью admin.\n"
-        "Возвращает 409 EQUIPMENT_IN_USE, если на переговорку есть активные будущие брони."
+        "Если quantity не указан или равен текущему количеству — отвязывает оборудование полностью "
+        "(возвращает 409 EQUIPMENT_IN_USE при наличии активных будущих броней).\n"
+        "Если указан 1 <= quantity < текущего — уменьшает количество единиц в переговорке."
     ),
-    response_description="Оборудование отвязано от переговорки",
+    response_description="Оборудование отвязано или его количество уменьшено",
     responses=api_responses(401, 403, 404, 409, 422),
 )
 async def remove_equipment_from_resource(
@@ -173,10 +175,17 @@ async def remove_equipment_from_resource(
     service: EquipmentServiceDep,
     resource_id: ResourceID = Path(..., ge=1, description="Идентификатор переговорки"),
     equipment_id: EquipmentID = Path(..., ge=1, description="Идентификатор оборудования"),
+    quantity: int | None = Query(
+        default=None,
+        ge=1,
+        le=100,
+        description="Сколько единиц удалить. Если не указано — удаляется всё оборудование этого типа.",
+    ),
 ) -> Response:
     await service.remove_from_resource(
         current_user=current_user,
         resource_id=resource_id,
         equipment_id=equipment_id,
+        quantity=quantity,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
