@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-booking}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-booking}
+      POSTGRES_DB: ${POSTGRES_DB:-booking}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-booking} -d ${POSTGRES_DB:-booking}"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+
+  stub_calendar:
+    build:
+      context: .
+      dockerfile: stub_calendar/Dockerfile
+    ports:
+      - "9000:9000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/control/mode')"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-booking}:${POSTGRES_PASSWORD:-booking}@postgres:5432/${POSTGRES_DB:-booking}
+      CALENDAR_BASE_URL: ${CALENDAR_BASE_URL:-http://stub_calendar:9000}
+      CALENDAR_CONNECT_TIMEOUT: ${CALENDAR_CONNECT_TIMEOUT:-1.5}
+      CALENDAR_READ_TIMEOUT: ${CALENDAR_READ_TIMEOUT:-2.0}
+      CALENDAR_MAX_RETRIES: ${CALENDAR_MAX_RETRIES:-2}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-key-change-in-production}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-120}
+      OFFICE_TIMEZONE: ${OFFICE_TIMEZONE:-Europe/Moscow}
+      OFFICE_WORKDAY_START: ${OFFICE_WORKDAY_START:-00:00}
+      OFFICE_WORKDAY_END: ${OFFICE_WORKDAY_END:-24:00}
+      PENDING_EXPIRATION_MINUTES: ${PENDING_EXPIRATION_MINUTES:-15}
+      EXPIRATION_CHECK_INTERVAL_SECONDS: ${EXPIRATION_CHECK_INTERVAL_SECONDS:-30}
+      MAX_ACTIVE_BOOKINGS_PER_USER: ${MAX_ACTIVE_BOOKINGS_PER_USER:-5}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      stub_calendar:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+
+volumes:
+  postgres_data:
+

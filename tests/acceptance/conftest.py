@@ -1,0 +1,38 @@
+from ..conftest import (
+    BASE_URL,
+    CALENDAR_STUB_URL,
+    MSK,
+    USERS,
+    admin,
+    alice,
+    anon,
+    assert_error_shape,
+    bob,
+    booking_payload,
+    calendar,
+    idem,
+    inactive_resource,
+    next_working_day,
+    resource,
+    slot,
+)
+
+__all__ = [
+    "BASE_URL",
+    "CALENDAR_STUB_URL",
+    "MSK",
+    "USERS",
+    "admin",
+    "alice",
+    "anon",
+    "assert_error_shape",
+    "bob",
+    "booking_payload",
+    "calendar",
+    "idem",
+    "inactive_resource",
+    "next_working_day",
+    "resource",
+    "slot",
+]
+
